@@ -41,6 +41,7 @@ IDENTITY_URL = f"https://cognito-identity.{REGION}.amazonaws.com/"
 LAMBDA_HOST = f"lambda.{REGION}.amazonaws.com"
 LAMBDA_FUNCTION = "prod-getDashboardView"
 LAMBDA_PATH = f"/2015-03-31/functions/{LAMBDA_FUNCTION}/invocations"
+MEASURE_FUNCTION = "prod-measure"
 
 CLIENT_TYPE = "WEB_APP"
 CLIENT_VERSION = "0.2.3"
@@ -348,28 +349,63 @@ class WaterGuruClient:
                 return await self._async_invoke_dashboard()
 
     async def _async_invoke_dashboard(self) -> dict[str, Any]:
-        credentials = await self._async_ensure_credentials()
-        body = json.dumps(
+        return await self._async_invoke(
+            LAMBDA_FUNCTION,
             {
                 "userId": self._user_id,
                 "clientType": CLIENT_TYPE,
                 "clientVersion": CLIENT_VERSION,
-            }
-        ).encode()
+            },
+        )
+
+    async def async_measure(self, pod_id: str) -> None:
+        """Ask a pod to take a measurement at its next check-in.
+
+        The pod sleeps between check-ins (about every 30 minutes), so the
+        new reading can take up to ~45 minutes to appear. Each measurement
+        uses part of the cassette.
+        """
+        async with self._lock:
+
+            def payload_for() -> dict[str, Any]:
+                # built per attempt: the user id is (re)set by login
+                return {
+                    "asapReq": {"bleRange": False, "doOnce": True},
+                    "podId": int(pod_id),
+                    "clientType": CLIENT_TYPE,
+                    "clientVersion": CLIENT_VERSION,
+                    "reqUserId": self._user_id,
+                }
+
+            try:
+                await self._async_ensure_credentials()
+                await self._async_invoke(MEASURE_FUNCTION, payload_for())
+            except WaterGuruAuthError:
+                _LOGGER.debug("Measure call rejected, re-authenticating")
+                self._credentials = None
+                self._identity_id = None
+                await self.async_login()
+                await self._async_invoke(MEASURE_FUNCTION, payload_for())
+
+    async def _async_invoke(self, function: str, payload: dict[str, Any]) -> Any:
+        """SigV4-invoke one of WaterGuru's Lambda functions and return its JSON."""
+        credentials = await self._async_ensure_credentials()
+        path = f"/2015-03-31/functions/{function}/invocations"
+        body = json.dumps(payload).encode()
 
         headers = _sigv4_headers(
             access_key=credentials["AccessKeyId"],
             secret_key=credentials["SecretKey"],
             session_token=credentials["SessionToken"],
             host=LAMBDA_HOST,
-            path=LAMBDA_PATH,
+            path=path,
             body=body,
         )
         headers["User-Agent"] = "aws-sdk-iOS/2.24.3 iOS/14.7.1 en_US invoker"
 
         try:
             async with self._session.post(
-                f"https://{LAMBDA_HOST}{LAMBDA_PATH}",
+                f"https://{LAMBDA_HOST}{path}",
                 headers=headers,
                 data=body,
                 timeout=aiohttp.ClientTimeout(total=60),
@@ -377,22 +413,24 @@ class WaterGuruClient:
                 text = await resp.text()
                 if resp.status in (401, 403):
                     raise WaterGuruAuthError(f"Lambda rejected credentials: {text[:200]}")
-                if resp.status != 200:
+                if resp.status not in (200, 202):
                     raise WaterGuruConnectionError(
-                        f"Dashboard request failed ({resp.status}): {text[:200]}"
+                        f"{function} request failed ({resp.status}): {text[:200]}"
                     )
                 if resp.headers.get("X-Amz-Function-Error"):
                     raise WaterGuruConnectionError(f"Lambda error: {text[:200]}")
+                if not text:
+                    return None
                 try:
                     return json.loads(text)
                 except ValueError as err:
                     raise WaterGuruConnectionError(
-                        f"Unparsable dashboard response: {err}"
+                        f"Unparsable {function} response: {err}"
                     ) from err
         except aiohttp.ClientError as err:
-            raise WaterGuruConnectionError(f"Dashboard request failed: {err}") from err
+            raise WaterGuruConnectionError(f"{function} request failed: {err}") from err
         except asyncio.TimeoutError as err:
-            raise WaterGuruConnectionError("Dashboard request timed out") from err
+            raise WaterGuruConnectionError(f"{function} request timed out") from err
 
     async def async_validate(self) -> str:
         """Log in and return the account's user id (used by the config flow)."""
