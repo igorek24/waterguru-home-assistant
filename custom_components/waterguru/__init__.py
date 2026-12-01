@@ -15,7 +15,7 @@ from .coordinator import WaterGuruCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR]
+PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.SENSOR]
 
 type WaterGuruConfigEntry = ConfigEntry[WaterGuruCoordinator]
 
