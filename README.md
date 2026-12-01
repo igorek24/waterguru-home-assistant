@@ -80,6 +80,7 @@ Per pod (sub-device):
 | `sensor.<pod>_battery` | % left, plus voltage |
 | `binary_sensor.<pod>_cassette_low` / `_battery_low` | on when WaterGuru flags it |
 | `sensor.<pod>_wifi_signal`, `sensor.<pod>_last_connection` | disabled by default |
+| `button.<pod>_measure_now` | asks the pod to measure at its next check-in (it sleeps between check-ins, so allow up to ~45 min; run the pump so water is flowing). Each press uses one cassette test. Call `waterguru.refresh` afterwards to pull the reading in |
 
 ## Example automations
 
