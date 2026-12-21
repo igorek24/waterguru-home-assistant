@@ -56,6 +56,32 @@ sign in with the same email and password you use in the WaterGuru app.
 
 `waterguru.refresh` forces an immediate poll.
 
+## Dashboard card
+
+The integration registers a **WaterGuru Pool Chemistry** card. Add it to a
+dashboard with:
+
+```yaml
+type: custom:waterguru-pool-card
+title: Pool chemistry
+entity_prefix: sensor.outside_pool
+notify_entity: input_select.pool_notify_phone
+```
+
+`entity_prefix` is optional. Set it when the account has more than one
+pool; otherwise the card uses the first WaterGuru free-chlorine sensor
+it finds, or a picker if there are several.
+
+`notify_entity` is optional. Point it at an `input_select` whose options
+are notify services; the card shows that picker on the footer row with
+flow, cassette, and battery so an automation can send alerts to
+`states('input_select.pool_notify_phone')`.
+
+The card shows free chlorine, pH, alkalinity, calcium, CYA, and hardness
+with the WaterGuru target and good range on every tile, plus alerts,
+dosing advice, temperature, flow, cassette, and battery. Last measured
+comes from `sensor.<pool>_last_measurement`.
+
 ## Entities
 
 Per water body (device named after your pool):
@@ -65,6 +91,10 @@ Per water body (device named after your pool):
 | `sensor.<pool>_free_chlorine` | ppm, with `target`, `good_min`/`good_max`, `alert`, `advice` attributes |
 | `sensor.<pool>_ph` | same attributes |
 | `sensor.<pool>_skimmer_flow` | gal/min |
+| `sensor.<pool>_total_alkalinity` | ppm, with target and range attributes |
+| `sensor.<pool>_calcium_hardness` | ppm, with target and range attributes |
+| `sensor.<pool>_cyanuric_acid_stabilizer` | ppm, with target and range attributes |
+| `sensor.<pool>_total_hardness` | ppm, with target and range attributes |
 | `sensor.<pool>_water_temperature` | follows your Home Assistant unit setting; `fahrenheit` / `celsius` attributes carry both values |
 | `sensor.<pool>_water_temperature_degf` | always Fahrenheit, regardless of HA's unit system |
 | `sensor.<pool>_water_temperature_degc` | always Celsius, regardless of HA's unit system |
