@@ -45,33 +45,45 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     coordinator = entry.runtime_data
-    entities: list[SensorEntity] = []
+    known: set[str] = set()
 
-    for body_id, body in coordinator.data.water_bodies.items():
-        entities.append(WaterGuruTemperatureSensor(coordinator, body_id, entry))
-        entities.append(
-            WaterGuruFixedUnitTemperatureSensor(
-                coordinator, body_id, entry, UnitOfTemperature.FAHRENHEIT
-            )
-        )
-        entities.append(
-            WaterGuruFixedUnitTemperatureSensor(
-                coordinator, body_id, entry, UnitOfTemperature.CELSIUS
-            )
-        )
-        entities.append(WaterGuruLastMeasureSensor(coordinator, body_id))
-        entities.append(WaterGuruStatusSensor(coordinator, body_id))
-        for key in body.measurements:
-            entities.append(WaterGuruMeasurementSensor(coordinator, body_id, key))
-        for pod_id, pod in body.pods.items():
-            for key in pod.refillables:
-                entities.append(
-                    WaterGuruRefillableSensor(coordinator, body_id, pod_id, key)
+    def _async_add_new() -> None:
+        entities: list[SensorEntity] = []
+
+        def add(entity: SensorEntity) -> None:
+            unique_id = entity.unique_id
+            if unique_id is None or unique_id in known:
+                return
+            known.add(unique_id)
+            entities.append(entity)
+
+        for body_id, body in coordinator.data.water_bodies.items():
+            add(WaterGuruTemperatureSensor(coordinator, body_id, entry))
+            add(
+                WaterGuruFixedUnitTemperatureSensor(
+                    coordinator, body_id, entry, UnitOfTemperature.FAHRENHEIT
                 )
-            entities.append(WaterGuruRssiSensor(coordinator, body_id, pod_id))
-            entities.append(WaterGuruLastConnectionSensor(coordinator, body_id, pod_id))
+            )
+            add(
+                WaterGuruFixedUnitTemperatureSensor(
+                    coordinator, body_id, entry, UnitOfTemperature.CELSIUS
+                )
+            )
+            add(WaterGuruLastMeasureSensor(coordinator, body_id))
+            add(WaterGuruStatusSensor(coordinator, body_id))
+            for key in body.measurements:
+                add(WaterGuruMeasurementSensor(coordinator, body_id, key))
+            for pod_id, pod in body.pods.items():
+                for key in pod.refillables:
+                    add(WaterGuruRefillableSensor(coordinator, body_id, pod_id, key))
+                add(WaterGuruRssiSensor(coordinator, body_id, pod_id))
+                add(WaterGuruLastConnectionSensor(coordinator, body_id, pod_id))
 
-    async_add_entities(entities)
+        if entities:
+            async_add_entities(entities)
+
+    _async_add_new()
+    entry.async_on_unload(coordinator.async_add_listener(_async_add_new))
 
 
 class WaterGuruMeasurementSensor(WaterGuruWaterBodyEntity, SensorEntity):

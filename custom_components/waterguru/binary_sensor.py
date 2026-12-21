@@ -19,15 +19,29 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     coordinator = entry.runtime_data
-    entities: list[BinarySensorEntity] = []
-    for body_id, body in coordinator.data.water_bodies.items():
-        entities.append(WaterGuruProblemSensor(coordinator, body_id))
-        for pod_id, pod in body.pods.items():
-            for key in pod.refillables:
-                entities.append(
-                    WaterGuruRefillNeededSensor(coordinator, body_id, pod_id, key)
-                )
-    async_add_entities(entities)
+    known: set[str] = set()
+
+    def _async_add_new() -> None:
+        entities: list[BinarySensorEntity] = []
+
+        def add(entity: BinarySensorEntity) -> None:
+            unique_id = entity.unique_id
+            if unique_id is None or unique_id in known:
+                return
+            known.add(unique_id)
+            entities.append(entity)
+
+        for body_id, body in coordinator.data.water_bodies.items():
+            add(WaterGuruProblemSensor(coordinator, body_id))
+            for pod_id, pod in body.pods.items():
+                for key in pod.refillables:
+                    add(WaterGuruRefillNeededSensor(coordinator, body_id, pod_id, key))
+
+        if entities:
+            async_add_entities(entities)
+
+    _async_add_new()
+    entry.async_on_unload(coordinator.async_add_listener(_async_add_new))
 
 
 class WaterGuruProblemSensor(WaterGuruWaterBodyEntity, BinarySensorEntity):

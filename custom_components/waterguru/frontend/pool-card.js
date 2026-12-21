@@ -44,7 +44,12 @@
       * { box-sizing: border-box; }
       header, .meta, .foot, .legend, .alert { display: flex; align-items: center; gap: 10px; }
       header { justify-content: space-between; }
+      .heading { display: flex; align-items: center; gap: 10px; min-width: 0; }
       h2 { margin: 0; font-size: 19px; font-weight: 650; letter-spacing: -.02em; }
+      select.pool {
+        max-width: 160px; min-height: 32px; border-radius: 10px; padding: 0 8px;
+        border: 1px solid var(--wg-line); background: #123642; color: var(--wg-text); font: inherit;
+      }
       .pill {
         display: inline-flex; align-items: center; gap: 6px;
         min-height: 28px; padding: 0 10px; border-radius: 999px;
@@ -103,9 +108,9 @@
       .alert span { display: block; margin-top: 3px; color: #f0c9cf; font-size: 12px; }
       .alert.info { background: #12303a; border-color: #1d4654; }
       .alert.info span { color: var(--wg-muted); }
-      .foot { justify-content: space-between; margin-top: 12px; flex-wrap: wrap; }
-      .stats { display: flex; flex-wrap: wrap; gap: 8px; }
-      .stat {
+      .foot { align-items: stretch; margin-top: 12px; flex-wrap: wrap; }
+      .stats { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin-right: auto; }
+      .stat, .notify {
         min-width: 92px; padding: 8px 10px; border-radius: 12px;
         background: #0b222c; border: 1px solid var(--wg-line);
       }
@@ -113,9 +118,15 @@
       .stat .sub { display: block; margin-top: 2px; color: var(--wg-accent); font-size: 12px; font-weight: 700; }
       button.refresh {
         min-height: 36px; padding: 0 12px; border-radius: 10px; cursor: pointer;
-        border: 1px solid var(--wg-line); background: #123642; color: var(--wg-text); font: inherit;
+        align-self: center; border: 1px solid var(--wg-line); background: #123642; color: var(--wg-text); font: inherit;
       }
       button.refresh:hover { border-color: var(--wg-accent); }
+      .notify { min-width: 180px; }
+      select.notify-phone {
+        display: block; width: 100%; margin-top: 2px; padding: 0; min-height: 22px;
+        border: 0; background: transparent; color: var(--wg-text); font: inherit; font-weight: 700;
+      }
+      select.notify-phone:focus-visible { outline: 2px solid var(--wg-accent); outline-offset: 2px; }
       .empty { color: var(--wg-muted); padding: 18px 4px; }
       [hidden] { display: none !important; }
       @media (max-width: 720px) {
@@ -124,7 +135,10 @@
     </style>
     <ha-card>
       <header>
-        <h2 id="title">Pool chemistry</h2>
+        <div class="heading">
+          <h2 id="title">Pool chemistry</h2>
+          <select class="pool" id="pool" hidden aria-label="Pool"></select>
+        </div>
         <div class="pill"><span class="dot" id="dot"></span><span id="status">—</span></div>
       </header>
       <div class="meta">
@@ -143,6 +157,10 @@
           <div class="stat"><span class="label">Flow</span><b id="flow">—</b><span class="sub" id="flow-target"></span></div>
           <div class="stat"><span class="label">Cassette</span><b id="cassette">—</b></div>
           <div class="stat"><span class="label">Battery</span><b id="battery">—</b></div>
+          <div class="notify" id="notify" hidden>
+            <label class="label" for="notify-phone">Notify phone</label>
+            <select class="notify-phone" id="notify-phone" aria-label="Notify phone"></select>
+          </div>
         </div>
         <button type="button" class="refresh" id="refresh">Refresh</button>
       </div>
@@ -160,18 +178,31 @@
     return n.toFixed(digits);
   }
 
-  function findBySuffixes(hass, suffixes) {
+  function findBySuffixes(hass, suffixes, prefix) {
     const ids = Object.keys(hass.states);
     for (const suffix of suffixes) {
-      const match = ids.find((id) => id.startsWith("sensor.") && id.endsWith(suffix));
+      const match = ids.find((id) => {
+        if (!id.startsWith("sensor.") || !id.endsWith(suffix)) return false;
+        return !prefix || id.startsWith(prefix);
+      });
       if (match) return hass.states[match];
     }
     return null;
   }
 
-  function bodyPrefix(hass) {
-    const fc = findBySuffixes(hass, ["_free_chlorine"]);
-    return fc ? fc.entity_id.slice(0, -"_free_chlorine".length) : null;
+  function listPrefixes(hass) {
+    const ids = Object.keys(hass.states).filter((id) => id.startsWith("sensor.") && id.endsWith("_free_chlorine"));
+    const preferred = ids.filter((id) => hass.states[id].attributes?.target !== undefined);
+    return (preferred.length ? preferred : ids)
+      .map((id) => id.slice(0, -"_free_chlorine".length))
+      .sort();
+  }
+
+  function bodyPrefix(hass, config, selected) {
+    if (config?.entity_prefix) return config.entity_prefix;
+    const prefixes = listPrefixes(hass);
+    if (selected && prefixes.includes(selected)) return selected;
+    return prefixes[0] || null;
   }
 
   function bodyState(hass, prefix, suffixes) {
@@ -181,7 +212,7 @@
         if (state) return state;
       }
     }
-    return findBySuffixes(hass, suffixes);
+    return findBySuffixes(hass, suffixes, prefix);
   }
 
   function findRefill(hass, suffix) {
@@ -205,13 +236,19 @@
     return Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100));
   }
 
-  function whenText(status, last) {
-    const human = status?.attributes?.last_measurement;
-    if (human) return human;
+  function whenText(last) {
     const raw = last?.state;
     if (!raw || raw === "unknown" || raw === "unavailable") return "—";
     const date = new Date(raw);
-    return Number.isNaN(date.getTime()) ? raw : date.toLocaleString();
+    if (Number.isNaN(date.getTime())) return raw;
+    const minutes = Math.max(0, Math.round((Date.now() - date.getTime()) / 60000));
+    if (minutes < 1) return "just now";
+    if (minutes < 60) return minutes + (minutes === 1 ? " minute ago" : " minutes ago");
+    const hours = Math.round(minutes / 60);
+    if (hours < 24) return hours + (hours === 1 ? " hour ago" : " hours ago");
+    const days = Math.round(hours / 24);
+    if (days < 7) return days + (days === 1 ? " day ago" : " days ago");
+    return date.toLocaleString();
   }
 
   class WaterGuruPoolCard extends HTMLElement {
@@ -220,7 +257,15 @@
       this.attachShadow({ mode: "open" }).append(template.content.cloneNode(true));
       this.root = this.shadowRoot;
       this.tiles = new Map();
+      this.selectedPrefix = null;
       this.root.getElementById("refresh").addEventListener("click", () => this.refreshNow());
+      this.root.getElementById("pool").addEventListener("change", (event) => {
+        this.selectedPrefix = event.target.value;
+        this.refresh();
+      });
+      this.root.getElementById("notify-phone").addEventListener("change", (event) => {
+        this.setNotifyPhone(event.target.value);
+      });
       this.root.getElementById("grid").addEventListener("click", (event) => {
         const tile = event.target.closest("button.tile");
         if (!tile?.dataset.entity) return;
@@ -236,6 +281,14 @@
     getCardSize() { return 8; }
     getGridOptions() { return { columns: "full", rows: "auto" }; }
 
+    connectedCallback() {
+      this.whenTimer = setInterval(() => this.refresh(), 30000);
+    }
+
+    disconnectedCallback() {
+      clearInterval(this.whenTimer);
+    }
+
     setConfig(config) {
       this.config = config || {};
       this.refresh();
@@ -249,6 +302,47 @@
     refreshNow() {
       if (!this.home) return;
       this.home.callService("waterguru", "refresh", {});
+    }
+
+    setNotifyPhone(option) {
+      const entityId = this.config?.notify_entity;
+      if (!this.home || !entityId || !option) return;
+      this.home.callService("input_select", "select_option", {
+        entity_id: entityId,
+        option,
+      });
+    }
+
+    phoneLabel(hass, option) {
+      return hass.states[option]?.attributes?.friendly_name
+        || option.replace(/^notify\./, "").replaceAll("_", " ");
+    }
+
+    refreshNotify(hass) {
+      const row = this.root.getElementById("notify");
+      const select = this.root.getElementById("notify-phone");
+      const entityId = this.config?.notify_entity;
+      const state = entityId ? hass.states[entityId] : null;
+      const options = state?.attributes?.options || [];
+      if (!state || !options.length) {
+        row.hidden = true;
+        return;
+      }
+      row.hidden = false;
+      if (select === this.root.activeElement) return;
+      const current = state.state;
+      const same = select.options.length === options.length
+        && options.every((option, index) => select.options[index].value === option)
+        && select.value === current;
+      if (same) return;
+      select.replaceChildren();
+      for (const option of options) {
+        const item = document.createElement("option");
+        item.value = option;
+        item.textContent = this.phoneLabel(hass, option);
+        select.append(item);
+      }
+      select.value = current;
     }
 
     ensureTile(item) {
@@ -279,7 +373,24 @@
     refresh() {
       if (!this.root || !this.home) return;
       const hass = this.home;
-      const prefix = bodyPrefix(hass);
+      const prefixes = listPrefixes(hass);
+      const picker = this.root.getElementById("pool");
+      const showPicker = !this.config?.entity_prefix && prefixes.length > 1;
+      picker.hidden = !showPicker;
+      if (showPicker) {
+        const current = bodyPrefix(hass, this.config, this.selectedPrefix);
+        picker.replaceChildren();
+        for (const prefix of prefixes) {
+          const option = document.createElement("option");
+          option.value = prefix;
+          const status = hass.states[prefix + "_status"];
+          option.textContent = status?.attributes?.friendly_name?.replace(/ Status$/, "") || prefix.replace(/^sensor\./, "");
+          picker.append(option);
+        }
+        picker.value = current;
+        this.selectedPrefix = current;
+      }
+      const prefix = bodyPrefix(hass, this.config, this.selectedPrefix);
       this.root.getElementById("title").textContent = this.config?.title || "Pool chemistry";
 
       const status = bodyState(hass, prefix, ["_status"]);
@@ -294,7 +405,6 @@
         ? `${temp.state}${tempUnit}`
         : "—";
       this.root.getElementById("when").textContent = whenText(
-        status,
         bodyState(hass, prefix, ["_last_measurement"]),
       );
 
@@ -382,6 +492,7 @@
         ? `${fmt(battery.state, 0)}%${battery.attributes?.time_left ? " · " + battery.attributes.time_left : ""}`
         : "—";
 
+      this.refreshNotify(hass);
       this.root.getElementById("empty").hidden = found > 0;
       this.root.getElementById("grid").hidden = found === 0;
     }

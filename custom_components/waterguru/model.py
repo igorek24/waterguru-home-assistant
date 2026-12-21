@@ -15,6 +15,7 @@ MEASUREMENT_TYPES = {
     "CH": "calcium_hardness",
     "CYA": "cyanuric_acid",
     "SALT": "salt",
+    "TH": "th",
 }
 
 REFILLABLE_TYPES = {"LAB": "cassette", "BATT": "battery"}
