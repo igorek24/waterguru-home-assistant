@@ -27,6 +27,7 @@ def _load_fixture() -> dict:
 
 
 FIXTURE = _load_fixture()
+SENSE3 = json.loads((ROOT / "tests" / "sample_sense3.json").read_text())
 
 
 def test_parses_single_water_body():
@@ -102,6 +103,49 @@ def test_multiple_water_bodies():
     assert len(data.water_bodies) == 2
     spa = data.water_bodies["second-body"]
     assert spa.name == "Spa" and spa.has_problem is False
+
+
+def test_sense3_measurements_and_targets():
+    body = next(iter(model.parse_dashboard(SENSE3).water_bodies.values()))
+    assert body.name == "Sense3 Pool"
+    assert set(body.measurements) >= {
+        "free_chlorine",
+        "ph",
+        "skimmer_flow",
+        "total_alkalinity",
+        "calcium_hardness",
+        "cyanuric_acid",
+        "th",
+    }
+
+    fc = body.measurements["free_chlorine"]
+    assert fc.value == 10.0 and fc.target == 3.0 and fc.unit == "ppm"
+    assert fc.alert == "Free Chlorine very high"
+
+    ph = body.measurements["ph"]
+    assert ph.value == 7.8 and ph.target == 7.5
+
+    assert body.measurements["total_alkalinity"].value == 98
+    assert body.measurements["total_alkalinity"].target == 100.0
+    assert body.measurements["calcium_hardness"].value == 345
+    assert body.measurements["calcium_hardness"].target == 300.0
+    assert body.measurements["cyanuric_acid"].value == 92
+    assert body.measurements["cyanuric_acid"].target == 65.0
+    assert body.measurements["th"].value == 345
+    assert body.measurements["th"].target == 300.0
+    assert body.measurements["skimmer_flow"].target == 15.0
+
+    pod = next(iter(body.pods.values()))
+    assert pod.firmware == "v12.0.16-2-g9e28523"
+    assert pod.refillables["cassette"].pct_left == 97
+
+
+def test_target_falls_back_to_cfg_when_measurement_target_missing():
+    payload = json.loads(json.dumps(SENSE3))
+    payload["measurements"][0].pop("target")
+    payload["measurements"][0]["cfg"]["target"] = "3.0"
+    body = next(iter(model.parse_dashboard(payload).water_bodies.values()))
+    assert body.measurements["free_chlorine"].target == 3.0
 
 
 def test_handles_empty_and_partial_payloads():

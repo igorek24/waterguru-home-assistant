@@ -1,0 +1,216 @@
+{
+  "viewType": "WaterBodyView",
+  "status": "RED",
+  "waterBodyId": "sense3-body",
+  "name": "Sense3 Pool",
+  "waterTemp": 52,
+  "latestMeasureTime": "2026-12-21T16:32:05.000Z",
+  "latestMeasureTimeHuman": "26 minutes ago",
+  "freeClTargetEffective": 3.0,
+  "phTargetEffective": 7.5,
+  "taTargetEffective": 100,
+  "chTargetEffective": 300,
+  "cyaTargetEffective": 65,
+  "waterBody": {
+    "waterBodyId": "sense3-body",
+    "label": "Sense3 Pool",
+    "sizeGallons": 10000,
+    "type": "IN_GROUND_OUTSIDE"
+  },
+  "alerts": [
+    {
+      "source": "FREE_CL",
+      "text": "Free Chlorine very high",
+      "status": "RED",
+      "advice": {
+        "action": {
+          "summary": "Close Trichlor dispenser vanes further and/or remove pucks."
+        }
+      }
+    }
+  ],
+  "pods": [
+    {
+      "podId": 306000,
+      "pod": {
+        "podId": 306000,
+        "product": "SENSE",
+        "fwSeries": "universal",
+        "fwUpdateVersion": "v12.0.16-2-g9e28523",
+        "lastCxnTime": "2026-12-21T16:32:05.000Z"
+      },
+      "refillables": [
+        {
+          "type": "LAB",
+          "label": "Cassette",
+          "status": "GREEN",
+          "pctLeft": 97,
+          "amountLeft": "180",
+          "maxAmount": "186",
+          "unit": "pad",
+          "timeLeftText": "4 weeks left",
+          "urgent": false
+        },
+        {
+          "type": "BATT",
+          "label": "Battery",
+          "status": "GREEN",
+          "pctLeft": 98,
+          "amountLeft": "6.20",
+          "maxAmount": "6.40",
+          "unit": "volt",
+          "urgent": false
+        }
+      ],
+      "rssiInfo": {
+        "rssi": -65,
+        "desc": "Good"
+      }
+    }
+  ],
+  "measurements": [
+    {
+      "viewType": "MeasView",
+      "status": "RED",
+      "type": "FREE_CL",
+      "title": "Free Chlorine",
+      "value": 10.0,
+      "floatValue": 10.0,
+      "target": 3.0,
+      "measureTime": "2026-12-21T16:32:05.000Z",
+      "alerts": [
+        {
+          "text": "Free Chlorine very high",
+          "advice": {
+            "action": {
+              "summary": "Close Trichlor dispenser vanes further and/or remove pucks."
+            }
+          }
+        }
+      ],
+      "cfg": {
+        "abbrev": "FC",
+        "unit": "ppm",
+        "decPlaces": 1,
+        "validDays": 2.0,
+        "floatRanges": {
+          "GREEN_MIN": 1.6,
+          "GREEN_MAX": 5.4
+        }
+      }
+    },
+    {
+      "viewType": "MeasView",
+      "status": "YELLOW",
+      "type": "PH",
+      "title": "pH",
+      "value": 7.8,
+      "floatValue": 7.8,
+      "target": 7.5,
+      "cfg": {
+        "abbrev": "pH",
+        "decPlaces": 1,
+        "validDays": 2.0,
+        "floatRanges": {
+          "GREEN_MIN": 7.4,
+          "GREEN_MAX": 7.6
+        }
+      }
+    },
+    {
+      "viewType": "MeasView",
+      "status": "GREEN",
+      "type": "SKIMMER_FLOW",
+      "title": "Skimmer Flow",
+      "value": 11,
+      "intValue": 11,
+      "target": 15.0,
+      "cfg": {
+        "abbrev": "Flow",
+        "unit": "gpm",
+        "decPlaces": 0,
+        "validDays": 30.0,
+        "intRanges": {
+          "GREEN_MIN": 5,
+          "GREEN_MAX": 79
+        }
+      }
+    },
+    {
+      "viewType": "MeasView",
+      "status": "GREEN",
+      "type": "TA",
+      "title": "Total Alkalinity",
+      "value": 98,
+      "intValue": 98,
+      "target": 100.0,
+      "cfg": {
+        "abbrev": "TA",
+        "unit": "ppm",
+        "decPlaces": 0,
+        "validDays": 30.0,
+        "intRanges": {
+          "GREEN_MIN": 70,
+          "GREEN_MAX": 140
+        }
+      }
+    },
+    {
+      "viewType": "MeasView",
+      "status": "GREEN",
+      "type": "CH",
+      "title": "Calcium Hardness",
+      "value": 345,
+      "intValue": 345,
+      "target": 300.0,
+      "cfg": {
+        "abbrev": "CH",
+        "unit": "ppm",
+        "decPlaces": 0,
+        "validDays": 30.0,
+        "intRanges": {
+          "GREEN_MIN": 200,
+          "GREEN_MAX": 400
+        }
+      }
+    },
+    {
+      "viewType": "MeasView",
+      "status": "GREEN",
+      "type": "CYA",
+      "title": "Cyanuric Acid (Stabilizer)",
+      "value": 92,
+      "intValue": 92,
+      "target": 65.0,
+      "cfg": {
+        "abbrev": "CYA",
+        "unit": "ppm",
+        "decPlaces": 0,
+        "validDays": 30.0,
+        "intRanges": {
+          "GREEN_MIN": 30,
+          "GREEN_MAX": 100
+        }
+      }
+    },
+    {
+      "viewType": "MeasView",
+      "status": "GREEN",
+      "type": "TH",
+      "title": "Total Hardness",
+      "value": 345,
+      "intValue": 345,
+      "target": 300.0,
+      "cfg": {
+        "abbrev": "TH",
+        "unit": "ppm",
+        "decPlaces": 0,
+        "validDays": 30.0,
+        "intRanges": {
+          "GREEN_MIN": 200,
+          "GREEN_MAX": 400
+        }
+      }
+    }
+  ]
+}

@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
+from homeassistant.components.frontend import add_extra_js_url
+from homeassistant.components.http.server import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD, Platform
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.loader import async_get_integration
 
 from .api import WaterGuruClient
 from .const import DOMAIN, SERVICE_REFRESH
@@ -18,6 +22,18 @@ _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR]
 
 type WaterGuruConfigEntry = ConfigEntry[WaterGuruCoordinator]
+
+
+async def async_setup(hass: HomeAssistant, config: dict) -> bool:
+    """Register the bundled Lovelace card once for the whole integration."""
+    root = Path(__file__).parent
+    integration = await async_get_integration(hass, DOMAIN)
+    url = f"/{DOMAIN}/pool-card.js"
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig(url, str(root / "frontend" / "pool-card.js"), False)]
+    )
+    add_extra_js_url(hass, f"{url}?v={integration.version}")
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: WaterGuruConfigEntry) -> bool:

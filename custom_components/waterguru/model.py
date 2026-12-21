@@ -44,6 +44,14 @@ def _number(value: Any) -> float | None:
     return None
 
 
+def _first_number(*values: Any) -> float | None:
+    for value in values:
+        number = _number(value)
+        if number is not None:
+            return number
+    return None
+
+
 @dataclass
 class Measurement:
     key: str
@@ -133,7 +141,10 @@ def _parse_measurement(item: dict[str, Any]) -> Measurement | None:
         value=_number(value),
         unit=cfg.get("unit"),
         status=item.get("status"),
-        target=_number(cfg.get("target") or cfg.get("defaultTarget")),
+        # Sense3 puts the target on the measurement; older payloads keep it in cfg.
+        target=_first_number(
+            item.get("target"), cfg.get("target"), cfg.get("defaultTarget")
+        ),
         ranges=cfg.get("floatRanges") or cfg.get("intRanges") or {},
         alert=alert_text,
         advice=advice,

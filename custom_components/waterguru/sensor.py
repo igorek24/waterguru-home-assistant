@@ -32,6 +32,8 @@ MEASUREMENT_ICONS = {
     "calcium_hardness": "mdi:water-opacity",
     "cyanuric_acid": "mdi:shield-sun-outline",
     "salt": "mdi:shaker-outline",
+    "th": "mdi:water-opacity",
+    "total_hardness": "mdi:water-opacity",
 }
 
 FLOW_UNITS = {"gpm": UnitOfVolumeFlowRate.GALLONS_PER_MINUTE}
